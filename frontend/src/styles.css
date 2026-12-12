@@ -140,3 +140,48 @@
 .input-row button:disabled{opacity:1;background:#53644d;color:#fff;cursor:progress}
 .input-row button:disabled .button-loader{filter:drop-shadow(0 0 5px #ffffff66)}
 @media(max-width:760px){.hero-lede{font-size:15px}.check-card p,.audience-grid p,.steps p,.disclosure p{font-size:12px}.report-page .report-summary,.findings-title p,.finding-main>p,.recommendation,.developer-note p,.report-note p{font-size:12px}}
+
+/* Final first-screen composition and restrained motion */
+@media (min-width:761px){
+  .hero{min-height:calc(100svh - 82px);padding:clamp(22px,4.2vh,48px) 0 clamp(22px,4vh,42px);align-items:center}
+  .hero-art{min-height:clamp(420px,65vh,570px)}
+  .hero-copy{align-self:center}
+}
+@media (min-width:761px) and (max-height:820px){
+  .hero{min-height:calc(100svh - 82px);padding:18px 0 22px;gap:clamp(22px,3vw,42px)}
+  .hero-art{min-height:clamp(390px,68vh,500px)}
+  .hero h1{font-size:clamp(46px,5.1vw,68px);margin:18px 0 16px}
+  .hero-lede{font-size:14px;line-height:1.65;margin-bottom:20px}
+  .trust-line{margin-top:17px}
+}
+@media (max-width:760px){
+  .hero{min-height:calc(100svh - 70px);padding:clamp(24px,5vh,42px) 0 26px;justify-content:center;gap:0}
+  .hero h1{font-size:clamp(40px,9.5vw,58px);line-height:1.02;margin:18px 0 15px}
+  .hero-lede{font-size:14px;line-height:1.65;margin-bottom:20px}
+  .trust-line{margin-top:17px;font-size:10px}
+  .hero-art{display:none}
+}
+@media (max-width:420px){
+  .hero{padding-top:22px;padding-bottom:22px}
+  .hero h1{font-size:clamp(38px,10vw,44px);margin:16px 0 13px}
+  .hero-lede{font-size:13px;line-height:1.6;margin-bottom:17px}
+  .input-row{height:58px}
+  .input-row button{height:46px}
+  .trust-line{font-size:9px;gap:7px}
+}
+@keyframes hero-enter{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes art-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes art-glow{0%,100%{box-shadow:0 12px 35px #26352a0a}50%{box-shadow:0 18px 44px #26352a18}}
+.hero-copy{animation:hero-enter .7s cubic-bezier(.2,.7,.2,1) both}
+.hero-art{animation:hero-enter .85s .12s cubic-bezier(.2,.7,.2,1) both}
+.audit-panel{animation:art-glow 6s ease-in-out infinite}
+.float-top{animation:art-float 5s ease-in-out infinite}
+.float-bottom{animation:art-float 5.8s .5s ease-in-out infinite}
+.check-card,.audience-grid article,.steps>div{transition:transform .28s ease,border-color .28s ease,background-color .28s ease}
+.check-card:hover,.audience-grid article:hover{transform:translateY(-4px)}
+.card-icon,.audience-icon{transition:transform .3s ease,color .3s ease}
+.check-card:hover .card-icon,.audience-grid article:hover .audience-icon{transform:translateY(-2px) scale(1.06);color:var(--rust)}
+.input-row button{position:relative;overflow:hidden}
+.input-row button::after{content:"";position:absolute;inset:0;transform:translateX(-120%);background:linear-gradient(100deg,transparent,#ffffff20,transparent);transition:transform .65s ease}
+.input-row button:hover::after{transform:translateX(120%)}
+@media(prefers-reduced-motion:reduce){.hero-copy,.hero-art,.audit-panel,.float-top,.float-bottom{animation:none!important}.check-card,.audience-grid article,.steps>div,.card-icon,.audience-icon{transition:none!important}}
