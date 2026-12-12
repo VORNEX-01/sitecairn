@@ -105,3 +105,11 @@
 @media(max-width:420px){
   .hero-copy,.scan-form,.input-row{width:calc(100vw - 34px);max-width:calc(100vw - 34px)}
 }
+
+
+/* Desktop hero balance: tighter entry and a more legible report preview */
+@media(min-width:1051px){
+  .hero{padding-top:58px}
+  .audit-visual{height:510px}
+  .audit-panel{width:min(430px,84%);padding:19px 22px 15px}
+}
