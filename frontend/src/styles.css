@@ -125,3 +125,18 @@
 /* Reduce the visual gap between navigation and the hero on every viewport */
 @media(min-width:761px){.hero{padding-top:28px}}
 @media(max-width:760px){.hero{padding-top:30px}}
+
+/* Legibility pass: strengthen secondary copy and make scan feedback explicit */
+.report-page .report-summary,.findings-title p,.finding-main>p,.recommendation,.developer-note p,.report-note p{font-size:13px;line-height:1.8;color:#555d52}
+.report-page .report-url{font-size:11px;color:#62695e}
+.report-page .score-caption>span,.report-page .report-stats span,.report-page .developer-note>div>span{font-size:10px;color:#62695e}
+.report-page .score-caption small{font-size:12px;color:#62695e}
+.report-page .report-stats small{font-size:12px;color:#62695e}
+.report-page .finding-index,.report-page .priority,.report-page .report-topline,.report-page .report-bottom,.report-page .text-button,.report-page .share-button{font-size:9px}
+.hero-lede{font-size:17px;color:#535b51}
+.check-card p,.audience-grid p,.steps p,.disclosure p{font-size:13px;line-height:1.8;color:#596156}
+.form-foot{font-size:9px;color:#666d61}
+.input-row button .button-loader{animation:spin .85s linear infinite;flex:none}
+.input-row button:disabled{opacity:1;background:#53644d;color:#fff;cursor:progress}
+.input-row button:disabled .button-loader{filter:drop-shadow(0 0 5px #ffffff66)}
+@media(max-width:760px){.hero-lede{font-size:15px}.check-card p,.audience-grid p,.steps p,.disclosure p{font-size:12px}.report-page .report-summary,.findings-title p,.finding-main>p,.recommendation,.developer-note p,.report-note p{font-size:12px}}
