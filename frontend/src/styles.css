@@ -113,3 +113,15 @@
   .audit-visual{height:510px}
   .audit-panel{width:min(430px,84%);padding:19px 22px 15px}
 }
+
+@media(max-width:760px){
+  .header-cta{font-size:0;padding:10px;gap:0}
+  .header-full,.header-short{display:none}
+  .hero h1{font-size:clamp(27px,7vw,36px);line-height:1.04}
+  .hero-lede{font-size:12px;line-height:1.7;max-width:100%;width:100%;overflow-wrap:anywhere}
+  .input-row button{font-size:7px;max-width:88px;padding-inline:6px;gap:4px}
+}
+
+/* Reduce the visual gap between navigation and the hero on every viewport */
+@media(min-width:761px){.hero{padding-top:28px}}
+@media(max-width:760px){.hero{padding-top:30px}}
