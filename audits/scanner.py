@@ -24,6 +24,11 @@ class PageParser(HTMLParser):
         self.in_title = False
         self.description = ""
         self.viewport = False
+        self.lang = ""
+        self.canonical = ""
+        self.og_title = ""
+        self.og_description = ""
+        self.og_image = ""
         self.images = []
         self.links = []
         self.forms = 0
@@ -31,6 +36,10 @@ class PageParser(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if tag == "html":
+            self.lang = (a.get("lang") or "").strip()
+        if tag == "link" and "canonical" in (a.get("rel") or "").lower().split():
+            self.canonical = (a.get("href") or "").strip()
         if tag == "title":
             self.in_title = True
         if tag == "meta":
@@ -39,6 +48,13 @@ class PageParser(HTMLParser):
                 self.description = a.get("content", "")
             if name == "viewport":
                 self.viewport = True
+            prop = (a.get("property") or "").lower()
+            if prop == "og:title":
+                self.og_title = (a.get("content") or "").strip()
+            elif prop == "og:description":
+                self.og_description = (a.get("content") or "").strip()
+            elif prop == "og:image":
+                self.og_image = (a.get("content") or "").strip()
         if tag == "img":
             try:
                 pixels = int(a.get("width", 0)) * int(a.get("height", 0))
@@ -176,6 +192,26 @@ def run_scan(raw_url):
     checks = []
     checks.append(
         _finding(
+            "http_status",
+            "Page response",
+            "high",
+            200 <= status < 300,
+            f"The public page returned HTTP {status}." if 200 <= status < 300 else f"The public page returned HTTP {status}, not a successful response.",
+            "Resolve the server or routing issue so visitors and crawlers receive a successful page response.",
+        )
+    )
+    checks.append(
+        _finding(
+            "language",
+            "Page language",
+            "low",
+            bool(parser.lang),
+            f"The document declares its primary language as {parser.lang}." if parser.lang else "The HTML document does not declare a language.",
+            "Add an accurate lang attribute to the opening html element, for example lang=\"en\".",
+        )
+    )
+    checks.append(
+        _finding(
             "https",
             "HTTPS and certificate",
             "high",
@@ -249,6 +285,47 @@ def run_scan(raw_url):
     )
     checks.append(
         _finding(
+            "referrer",
+            "Referrer privacy",
+            "low",
+            "referrer-policy" in headers,
+            f"The server sets Referrer-Policy: {headers.get('referrer-policy', '')}." if "referrer-policy" in headers else "The response does not set a Referrer-Policy header.",
+            "Set a deliberate Referrer-Policy, such as strict-origin-when-cross-origin, based on your analytics and privacy needs.",
+        )
+    )
+    checks.append(
+        _finding(
+            "permissions",
+            "Browser feature permissions",
+            "low",
+            "permissions-policy" in headers,
+            "A Permissions-Policy header is present." if "permissions-policy" in headers else "No Permissions-Policy header was detected.",
+            "Consider restricting browser features your site does not use, such as camera, microphone and geolocation.",
+        )
+    )
+    checks.append(
+        _finding(
+            "cache",
+            "Caching instructions",
+            "low",
+            "cache-control" in headers,
+            f"The response includes Cache-Control: {headers.get('cache-control', '')}." if "cache-control" in headers else "The response does not include Cache-Control instructions.",
+            "Set an appropriate Cache-Control policy for HTML and static assets; avoid caching personalized or sensitive responses publicly.",
+        )
+    )
+    compressed = headers.get("content-encoding", "").lower() in ("gzip", "br", "deflate")
+    checks.append(
+        _finding(
+            "compression",
+            "Response compression",
+            "low",
+            compressed,
+            f"The server compressed this response using {headers.get('content-encoding', '').lower()}." if compressed else "The HTML response was not marked as compressed.",
+            "Enable Brotli or gzip compression for text-based responses where supported by your hosting platform.",
+        )
+    )
+    checks.append(
+        _finding(
             "ttfb",
             "Server response",
             "medium",
@@ -262,43 +339,78 @@ def run_scan(raw_url):
         )
     )
     size_kb = round(len(body) / 1024, 1)
+    body_truncated = len(body) >= MAX_BYTES
+    size_passed = size_kb < 500 and not body_truncated
+    size_description = (
+        f"At least {size_kb} KB of HTML was received; analysis is capped at 1.5 MB."
+        if body_truncated
+        else f"The decoded HTML body is about {size_kb} KB."
+    )
     checks.append(
         _finding(
             "size",
-            "Page transfer size",
+            "HTML page size",
             "low",
-            size_kb < 500,
-            f"The downloaded page is about {size_kb} KB.",
-            "Compress text responses and remove unnecessary markup or embedded assets.",
+            size_passed,
+            size_description,
+            "Reduce unnecessary markup and embedded data. Keep large images and other assets as separate, optimised files.",
         )
     )
     checks.append(
         _finding(
             "viewport",
-            "Mobile layout",
+            "Mobile viewport setup",
             "medium",
             parser.viewport,
             (
-                "A mobile viewport is declared."
+                "The page declares a viewport that allows responsive layout rules to work."
                 if parser.viewport
-                else "The page does not declare a mobile viewport."
+                else "The page does not declare a mobile viewport, which can cause poor scaling on phones."
             ),
             "Add a viewport meta tag so the layout can adapt to phone sitecairnns.",
         )
     )
-    metadata = bool(parser.title.strip() and parser.description.strip())
+    title_length = len(parser.title.strip())
     checks.append(
         _finding(
             "metadata",
-            "Search preview",
+            "Search title",
+            "medium",
+            15 <= title_length <= 60,
+            f"The page title contains {title_length} characters." if parser.title.strip() else "The page title is missing.",
+            "Write a specific page title, ideally around 15â€“60 characters, that describes this page.",
+        )
+    )
+    description_length = len(parser.description.strip())
+    checks.append(
+        _finding(
+            "description",
+            "Search description",
             "low",
-            metadata,
-            (
-                "The page has a title and meta description."
-                if metadata
-                else "The page title or meta description is missing."
-            ),
-            "Write a clear page title and a short description that explains the business.",
+            50 <= description_length <= 160,
+            f"The meta description contains {description_length} characters." if parser.description.strip() else "The meta description is missing.",
+            "Add a useful, page-specific meta description of roughly 50â€“160 characters.",
+        )
+    )
+    checks.append(
+        _finding(
+            "canonical",
+            "Canonical page reference",
+            "low",
+            bool(parser.canonical),
+            "A canonical URL is declared." if parser.canonical else "No canonical link was detected in the page head.",
+            "Add a canonical link when this page has a preferred URL, and ensure it points to the correct public page.",
+        )
+    )
+    social_preview = bool(parser.og_title and parser.og_description and parser.og_image)
+    checks.append(
+        _finding(
+            "social_preview",
+            "Social sharing preview",
+            "low",
+            social_preview,
+            "Open Graph title, description and image are present." if social_preview else "One or more Open Graph fields (title, description or image) are missing.",
+            "Add Open Graph title, description and image metadata so shared links have a clear preview.",
         )
     )
     robots = _small_text_file(urljoin(final_url, "/robots.txt"))
@@ -345,10 +457,11 @@ def run_scan(raw_url):
         )
     )
     contact = bool(
-        parser.forms
-        or parser.buttons
-        or re.search(r"mailto:|tel:", html, re.IGNORECASE)
-        or re.search(r"contact", html, re.IGNORECASE)
+        re.search(
+            r"""href\s*=\s*["'][^"']*(?:contact|mailto:|tel:)[^"']*["']|action\s*=\s*["'][^"']*contact[^"']*["']|get in touch|contact us|book a call|email us|call us""",
+            html,
+            re.IGNORECASE,
+        )
     )
     checks.append(
         _finding(
@@ -367,7 +480,7 @@ def run_scan(raw_url):
     broken = []
     checked = 0
     for link in parser.links:
-        if checked >= 3:
+        if checked >= 5:
             break
         if link.startswith(("#", "mailto:", "tel:", "javascript:")):
             continue
@@ -397,9 +510,9 @@ def run_scan(raw_url):
     )
     passed = sum(1 for c in checks if c["passed"])
     score = round(
-        sum(10 if c["passed"] else (5 if c["priority"] == "low" else 0) for c in checks)
-        / len(checks)
-        * 10
+        sum((3 if c["priority"] == "high" else 2 if c["priority"] == "medium" else 1) * (1 if c["passed"] else 0) for c in checks)
+        / sum(3 if c["priority"] == "high" else 2 if c["priority"] == "medium" else 1 for c in checks)
+        * 100
     )
     score = min(100, max(0, score))
     return {

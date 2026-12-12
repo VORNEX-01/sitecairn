@@ -61,7 +61,7 @@ class UrlValidationTests(SimpleTestCase):
         self.assertFalse(_public_ip(ipaddress.ip_address("127.0.0.1")))
 
 
-from .scanner import fetch
+from .scanner import fetch, run_scan
 
 
 class RedirectSafetyTests(SimpleTestCase):
@@ -149,3 +149,44 @@ class ScanApiTests(TestCase):
             ).status_code,
             429,
         )
+
+
+class ScannerQualityTests(SimpleTestCase):
+    def _scan(self, status=200):
+        html = b"""<!doctype html><html lang="en"><head>
+        <title>Example business website and services</title>
+        <meta name="description" content="A useful description of this example business and the services it provides to customers.">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="canonical" href="https://example.com/">
+        <meta property="og:title" content="Example business">
+        <meta property="og:description" content="A public description">
+        <meta property="og:image" content="https://example.com/share.jpg">
+        </head><body><img src="/image.jpg" alt="Example"><a href="#contact">Contact</a></body></html>"""
+        headers = {
+            "content-type": "text/html; charset=utf-8",
+            "content-encoding": "gzip",
+            "cache-control": "public, max-age=60",
+            "referrer-policy": "strict-origin-when-cross-origin",
+            "permissions-policy": "camera=(), microphone=()",
+            "strict-transport-security": "max-age=31536000",
+            "content-security-policy": "default-src 'self'; frame-ancestors 'none'",
+            "x-content-type-options": "nosniff",
+            "x-frame-options": "DENY",
+        }
+        with patch("audits.scanner.fetch", return_value=("https://example.com/", status, headers, html, 45)), patch(
+            "audits.scanner._small_text_file", return_value=True
+        ):
+            return run_scan("https://example.com/")
+
+    def test_expanded_report_contains_customer_and_technical_checks(self):
+        report = self._scan()
+        keys = {item["key"] for item in report["checks"]}
+        self.assertEqual(len(report["checks"]), 23)
+        self.assertTrue({"http_status", "language", "metadata", "description", "canonical", "social_preview", "cache", "compression", "permissions", "referrer"}.issubset(keys))
+        self.assertTrue(all(item["passed"] for item in report["checks"] if item["key"] not in {"images", "contact"}))
+
+    def test_unsuccessful_page_response_is_a_high_priority_failure(self):
+        report = self._scan(status=404)
+        item = next(check for check in report["checks"] if check["key"] == "http_status")
+        self.assertFalse(item["passed"])
+        self.assertEqual(item["priority"], "high")
